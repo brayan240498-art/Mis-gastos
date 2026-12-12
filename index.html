@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mis Gastos</title>
+  <meta name="description" content="Control de gastos personales mensuales">
+
+  <!-- iOS / PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mis Gastos">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" crossorigin="anonymous" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1 id="titulo">Gastos</h1>
+      <button class="icon-btn" id="btnAjustes" aria-label="Ajustes">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.6 7.6 0 0 0-1.7-1l-.4-2.6A.5.5 0 0 0 14 2h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.6 7.6 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5c.1.2.4.3.6.2l2.5-1c.5.4 1.1.7 1.7 1l.4 2.6c0 .3.2.5.5.5h4c.3 0 .5-.2.5-.4l.4-2.7c.6-.3 1.2-.6 1.7-1l2.5 1c.2.1.5 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
+    </div>
+    <div class="mes-selector">
+      <button class="icon-btn" id="mesAnterior" aria-label="Mes anterior">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button class="mes-nombre" id="mesNombre" aria-label="Ir al mes actual">Diciembre 2026</button>
+      <button class="icon-btn" id="mesSiguiente" aria-label="Mes siguiente">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ PESTAÑA GASTOS ============ -->
+    <section id="vistaGastos" class="vista activa" aria-label="Gastos">
+      <div id="bannerEjemplo" class="banner" hidden>
+        <span>Estás viendo datos de ejemplo.</span>
+        <button class="link-btn" data-accion="borrar-ejemplo">Borrar datos de ejemplo</button>
+      </div>
+
+      <div class="card ingreso-card">
+        <label for="ingreso" class="ingreso-label">Ingreso del mes</label>
+        <input id="ingreso" class="monto-input ingreso-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+        <div class="resumen-mini" id="resumenMini"></div>
+      </div>
+
+      <button class="btn btn-secundario btn-bloque" id="btnNuevoMes">Iniciar nuevo mes</button>
+
+      <div class="segmented" id="filtroEstado" role="tablist">
+        <button data-estado="todos" class="activo" role="tab">Todos</button>
+        <button data-estado="pendientes" role="tab">Pendientes</button>
+        <button data-estado="pagados" role="tab">Pagados</button>
+      </div>
+
+      <div class="chips" id="filtroCategoria"></div>
+
+      <ul class="lista" id="listaGastos"></ul>
+      <div class="vacio" id="vacio" hidden>
+        <p class="vacio-titulo">No hay gastos</p>
+        <p class="vacio-texto" id="vacioTexto">Toca + para agregar uno o usa “Iniciar nuevo mes”.</p>
+      </div>
+      <p class="ayuda">Toca un gasto para editarlo · Desliza a la izquierda para eliminar</p>
+    </section>
+
+    <!-- ============ PESTAÑA DASHBOARD ============ -->
+    <section id="vistaDashboard" class="vista" aria-label="Dashboard" hidden>
+      <div class="tarjetas">
+        <div class="card tarjeta"><span class="t-label">Ingreso</span><span class="t-valor" id="tIngreso">$0</span></div>
+        <div class="card tarjeta"><span class="t-label">Total gastos</span><span class="t-valor" id="tTotal">$0</span></div>
+        <div class="card tarjeta"><span class="t-label">Pagado</span><span class="t-valor verde" id="tPagado">$0</span></div>
+        <div class="card tarjeta"><span class="t-label">Pendiente</span><span class="t-valor naranja" id="tPendiente">$0</span></div>
+        <div class="card tarjeta ancho">
+          <span class="t-label">Saldo disponible</span>
+          <span class="t-valor grande" id="tSaldo">$0</span>
+          <span class="t-sub" id="tSaldoSub"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-titulo-fila"><h2>Progreso de pagos</h2><span id="progresoPct">0%</span></div>
+        <div class="progreso" role="progressbar" aria-valuemin="0" aria-valuemax="100" id="progresoBar"><div class="progreso-relleno" id="progresoRelleno"></div></div>
+        <p class="t-sub" id="progresoTexto"></p>
+      </div>
+
+      <div class="card">
+        <h2>Por categoría</h2>
+        <div class="dona-wrap"><canvas id="graficoDona" aria-label="Gastos por categoría"></canvas><div class="dona-centro" id="donaCentro"></div></div>
+        <ul class="leyenda" id="leyendaDona"></ul>
+        <p class="t-sub centro">Toca una categoría para ver sus gastos</p>
+      </div>
+
+      <div class="card">
+        <h2>Últimos 6 meses</h2>
+        <div class="barras-wrap"><canvas id="graficoBarras" aria-label="Gastado contra ingreso"></canvas></div>
+      </div>
+
+      <div class="card">
+        <h2>Top 5 gastos del mes</h2>
+        <ol class="top5" id="top5"></ol>
+      </div>
+      <p class="sin-charts" id="sinCharts" hidden>Los gráficos se cargarán cuando haya conexión a internet por primera vez.</p>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" aria-label="Agregar gasto">
+    <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+  </button>
+
+  <nav class="tabbar" aria-label="Navegación">
+    <button class="tab activo" data-tab="gastos">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M4 5.5A1.5 1.5 0 1 1 4 8.5a1.5 1.5 0 0 1 0-3zm0 5A1.5 1.5 0 1 1 4 13.5a1.5 1.5 0 0 1 0-3zm0 5A1.5 1.5 0 1 1 4 18.5a1.5 1.5 0 0 1 0-3zM8 6h13v2H8zm0 5h13v2H8zm0 5h13v2H8z"/></svg>
+      <span>Gastos</span>
+    </button>
+    <button class="tab" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M11 2.05V13h10.95A10 10 0 1 1 11 2.05zm2 0A10 10 0 0 1 21.95 11H13z"/></svg>
+      <span>Dashboard</span>
+    </button>
+  </nav>
+
+  <!-- ============ HOJA: FORMULARIO DE GASTO ============ -->
+  <div class="overlay" id="overlay" hidden></div>
+
+  <section class="hoja" id="hojaGasto" role="dialog" aria-modal="true" aria-labelledby="hojaGastoTitulo" hidden>
+    <div class="hoja-asa"></div>
+    <div class="hoja-header">
+      <button class="link-btn" data-cerrar>Cancelar</button>
+      <h2 id="hojaGastoTitulo">Nuevo gasto</h2>
+      <button class="link-btn negrita" form="formGasto" type="submit">Guardar</button>
+    </div>
+    <form id="formGasto" class="hoja-cuerpo" novalidate>
+      <div class="grupo">
+        <label class="campo"><span>Nombre</span><input name="nombre" type="text" autocomplete="off" enterkeyhint="next" placeholder="Ej. Arriendo" required></label>
+        <label class="campo"><span>Monto</span><input name="monto" class="monto-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0" required></label>
+      </div>
+      <div class="grupo">
+        <label class="campo"><span>Categoría</span><select name="categoria"></select></label>
+        <label class="campo"><span>Vence</span><input name="fechaVencimiento" type="date" required></label>
+      </div>
+      <div class="grupo">
+        <div class="campo"><span>Tipo</span>
+          <div class="segmented pequeno" id="tipoSeg">
+            <button type="button" data-tipo="fijo">Fijo</button>
+            <button type="button" data-tipo="variable">Variable</button>
+          </div>
+        </div>
+        <label class="campo"><span>Pagado</span><input name="pagado" type="checkbox" class="switch"></label>
+      </div>
+      <p class="form-ayuda">Los gastos <b>fijos</b> se copian al usar “Iniciar nuevo mes”.</p>
+      <p class="form-error" id="formError" hidden></p>
+      <button type="submit" class="btn btn-primario btn-bloque">Guardar</button>
+      <button type="button" class="btn btn-peligro btn-bloque" id="btnEliminarGasto" hidden>Eliminar gasto</button>
+    </form>
+  </section>
+
+  <!-- ============ HOJA: AJUSTES ============ -->
+  <section class="hoja" id="hojaAjustes" role="dialog" aria-modal="true" aria-labelledby="hojaAjustesTitulo" hidden>
+    <div class="hoja-asa"></div>
+    <div class="hoja-header">
+      <span></span>
+      <h2 id="hojaAjustesTitulo">Ajustes</h2>
+      <button class="link-btn negrita" data-cerrar>Listo</button>
+    </div>
+    <div class="hoja-cuerpo">
+      <h3 class="seccion">Categorías</h3>
+      <ul class="grupo" id="listaCategorias"></ul>
+      <button class="btn btn-secundario btn-bloque" id="btnNuevaCategoria">Agregar categoría</button>
+
+      <h3 class="seccion">Respaldo</h3>
+      <div class="grupo">
+        <button class="fila-btn" id="btnExportar">Exportar respaldo (JSON)</button>
+        <button class="fila-btn" id="btnImportar">Importar respaldo…</button>
+      </div>
+      <input type="file" id="inputImportar" accept="application/json,.json" hidden>
+      <p class="form-ayuda">Al exportar se abre la hoja de compartir: elige “Guardar en Archivos” para dejarlo en iCloud Drive.</p>
+
+      <h3 class="seccion">Datos</h3>
+      <div class="grupo">
+        <button class="fila-btn rojo" data-accion="borrar-ejemplo">Borrar datos de ejemplo</button>
+      </div>
+      <p class="form-ayuda centro" id="versionApp"></p>
+    </div>
+  </section>
+
+  <!-- ============ DIÁLOGO DE CONFIRMACIÓN ============ -->
+  <div class="alerta-fondo" id="alerta" hidden>
+    <div class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alertaTitulo">
+      <div class="alerta-texto">
+        <h3 id="alertaTitulo"></h3>
+        <p id="alertaMensaje"></p>
+      </div>
+      <div class="alerta-botones">
+        <button id="alertaCancelar">Cancelar</button>
+        <button id="alertaOk" class="negrita">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>
