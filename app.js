@@ -5,7 +5,7 @@ import { DB } from './db.js';
 import * as U from './util.js';
 import { dibujarDona, dibujarBarras, chartsDisponibles, reiniciarGraficos } from './charts.js';
 
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 const CATEGORIAS_DEFECTO = [
   { id: 'vivienda', nombre: 'Vivienda', color: '#5856D6' },
@@ -137,6 +137,7 @@ function renderMes() {
     if (document.activeElement !== input) input.value = valor ? U.formatoCOP(valor) : '';
   });
   $('#ingresoTotal').textContent = U.formatoCOP(q1 + q2);
+  actualizarBotonIngreso();
   $('#q2Dias').textContent = `días 16–${U.diasDelMes(estado.mes)}`;
 
   $('#bannerEjemplo').hidden = !estado.todos.some((g) => g.ejemplo);
@@ -308,7 +309,9 @@ function renderDashboard() {
 // ==========================================================
 // Acciones
 // ==========================================================
-function cambiarTab(tab) {
+async function cambiarTab(tab) {
+  document.activeElement?.blur?.();
+  await guardarIngreso({ silencioso: true });
   estado.tab = tab;
   $$('.tab').forEach((t) => t.classList.toggle('activo', t.dataset.tab === tab));
   $('#vistaGastos').hidden = tab !== 'gastos';
@@ -325,19 +328,52 @@ function filtrarPorCategoria(id) {
 }
 
 async function cambiarMes(delta) {
+  document.activeElement?.blur?.();
+  await guardarIngreso({ silencioso: true });
   estado.mes = delta === 0 ? U.mesActual() : U.sumarMeses(estado.mes, delta);
   render();
 }
 
-async function guardarIngreso() {
+/** ¿Hay valores escritos en los campos de ingreso que aún no se guardaron? */
+function ingresoSinGuardar() {
+  const [a1, a2] = ingresosQ();
+  return U.parseMonto($('#ingreso1').value) !== a1 || U.parseMonto($('#ingreso2').value) !== a2;
+}
+
+function actualizarBotonIngreso() {
+  const btn = $('#btnGuardarIngreso');
+  const pendiente = ingresoSinGuardar();
+  btn.disabled = !pendiente;
+  btn.textContent = pendiente ? 'Guardar ingresos' : 'Ingresos guardados ✓';
+}
+
+let guardandoIngreso = null;
+/** Guarda los ingresos de las dos quincenas del mes que se está viendo. */
+async function guardarIngreso({ silencioso = false } = {}) {
+  if (guardandoIngreso) await guardandoIngreso; // evita guardados dobles (blur + toque en el botón)
+  if (!ingresoSinGuardar()) return false;
+  const mes = estado.mes;
   const ingreso1 = U.parseMonto($('#ingreso1').value);
   const ingreso2 = U.parseMonto($('#ingreso2').value);
-  const [a1, a2] = ingresosQ();
-  if (ingreso1 === a1 && ingreso2 === a2) return;
   // al editarlo deja de ser "de ejemplo"; "ingreso" se guarda como total para compatibilidad
-  await DB.put('meses', { id: estado.mes, ingreso1, ingreso2, ingreso: ingreso1 + ingreso2 });
-  await cargar();
-  toast('Ingreso guardado');
+  const registro = { id: mes, ingreso1, ingreso2, ingreso: ingreso1 + ingreso2 };
+  guardandoIngreso = DB.put('meses', registro);
+  try {
+    await guardandoIngreso;
+  } catch (err) {
+    console.error(err);
+    avisar('No se pudo guardar', 'Intenta de nuevo. Si el problema sigue, cierra y abre la app.');
+    return false;
+  } finally {
+    guardandoIngreso = null;
+  }
+  estado.meses.set(mes, registro);
+  if (!silencioso) {
+    document.activeElement?.blur?.();
+    await cargar();
+    toast('Ingresos guardados');
+  }
+  return true;
 }
 
 async function alternarPagado(id) {
@@ -806,9 +842,12 @@ function conectarEventos() {
 
   ['#ingreso1', '#ingreso2'].forEach((sel) => {
     const input = $(sel);
-    input.addEventListener('input', () => U.formatearInputMonto(input));
-    input.addEventListener('change', guardarIngreso);
+    input.addEventListener('input', () => { U.formatearInputMonto(input); actualizarBotonIngreso(); });
+    input.addEventListener('blur', () => guardarIngreso());
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  });
+  $('#btnGuardarIngreso').addEventListener('click', async () => {
+    if (!(await guardarIngreso())) { document.activeElement?.blur?.(); toast('Ingresos guardados'); }
   });
   $('#filtroQuincena').addEventListener('click', (e) => {
     const b = e.target.closest('[data-q]');
@@ -893,7 +932,12 @@ function conectarEventos() {
   $('#alertaCancelar').addEventListener('click', () => cerrarAlerta(false));
 
   // Al volver a la app (p. ej. otro día) se recalculan vencimientos
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(); });
+  // Si la app pasa a segundo plano con ingresos escritos, se guardan antes de que iOS la congele
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) guardarIngreso({ silencioso: true });
+    else cargar();
+  });
+  window.addEventListener('pagehide', () => guardarIngreso({ silencioso: true }));
 
   // Cambio de modo claro/oscuro: redibujar gráficos con los colores nuevos
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {

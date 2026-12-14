@@ -58,15 +58,16 @@
         <div class="quincenas">
           <div class="quincena">
             <label for="ingreso1" class="q-titulo">1ª quincena <small>días 1–15</small></label>
-            <input id="ingreso1" class="monto-input q-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+            <input id="ingreso1" class="monto-input q-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="$0">
             <div class="q-detalle" id="q1Detalle"></div>
           </div>
           <div class="quincena">
             <label for="ingreso2" class="q-titulo">2ª quincena <small id="q2Dias">días 16–31</small></label>
-            <input id="ingreso2" class="monto-input q-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+            <input id="ingreso2" class="monto-input q-input" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="$0">
             <div class="q-detalle" id="q2Detalle"></div>
           </div>
         </div>
+        <button class="btn btn-primario btn-bloque btn-guardar-ingreso" id="btnGuardarIngreso" type="button" disabled>Ingresos guardados ✓</button>
         <div class="resumen-mini" id="resumenMini"></div>
       </div>
 
