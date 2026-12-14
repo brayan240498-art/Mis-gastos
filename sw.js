@@ -3,7 +3,7 @@
 // IMPORTANTE: sube VERSION cada vez que publiques cambios,
 // así el iPhone descarga los archivos nuevos.
 // ==========================================================
-const VERSION = 'v1.0.0';
+const VERSION = 'v1.1.0';
 const CACHE = `mis-gastos-${VERSION}`;
 
 const ARCHIVOS = [

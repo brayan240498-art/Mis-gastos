@@ -51,8 +51,22 @@
       </div>
 
       <div class="card ingreso-card">
-        <label for="ingreso" class="ingreso-label">Ingreso del mes</label>
-        <input id="ingreso" class="monto-input ingreso-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+        <div class="ingreso-top">
+          <span class="ingreso-label">Ingreso del mes</span>
+          <span class="ingreso-total" id="ingresoTotal">$0</span>
+        </div>
+        <div class="quincenas">
+          <div class="quincena">
+            <label for="ingreso1" class="q-titulo">1ª quincena <small>días 1–15</small></label>
+            <input id="ingreso1" class="monto-input q-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+            <div class="q-detalle" id="q1Detalle"></div>
+          </div>
+          <div class="quincena">
+            <label for="ingreso2" class="q-titulo">2ª quincena <small id="q2Dias">días 16–31</small></label>
+            <input id="ingreso2" class="monto-input q-input" type="text" inputmode="decimal" autocomplete="off" placeholder="$0">
+            <div class="q-detalle" id="q2Detalle"></div>
+          </div>
+        </div>
         <div class="resumen-mini" id="resumenMini"></div>
       </div>
 
@@ -62,6 +76,12 @@
         <button data-estado="todos" class="activo" role="tab">Todos</button>
         <button data-estado="pendientes" role="tab">Pendientes</button>
         <button data-estado="pagados" role="tab">Pagados</button>
+      </div>
+
+      <div class="segmented" id="filtroQuincena" role="tablist">
+        <button data-q="0" class="activo" role="tab">Mes completo</button>
+        <button data-q="1" role="tab">1ª quincena</button>
+        <button data-q="2" role="tab">2ª quincena</button>
       </div>
 
       <div class="chips" id="filtroCategoria"></div>
@@ -86,6 +106,11 @@
           <span class="t-valor grande" id="tSaldo">$0</span>
           <span class="t-sub" id="tSaldoSub"></span>
         </div>
+      </div>
+
+      <div class="card">
+        <h2>Por quincena</h2>
+        <div class="q-dash" id="qDash"></div>
       </div>
 
       <div class="card">

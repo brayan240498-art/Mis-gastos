@@ -67,7 +67,7 @@ El respaldo es un JSON legible con esta forma:
   "version": 1,
   "exportado": "2026-12-12T15:00:00.000Z",
   "categorias": [{ "id": "vivienda", "nombre": "Vivienda", "color": "#5856D6", "orden": 0 }],
-  "meses": [{ "id": "2026-12", "ingreso": 5200000 }],
+  "meses": [{ "id": "2026-12", "ingreso1": 2600000, "ingreso2": 2600000, "ingreso": 5200000 }],
   "gastos": [{
     "id": "…", "nombre": "Arriendo", "monto": 1500000, "categoria": "vivienda",
     "fechaVencimiento": "2026-12-05", "tipo": "fijo", "pagado": true,
@@ -83,6 +83,7 @@ El respaldo es un JSON legible con esta forma:
 - **Eliminar:** desliza a la izquierda y toca *Eliminar*. Si deslizas hasta el final, se elimina directamente, también con confirmación.
 - **Pagado:** toca el círculo. Se guarda la fecha de pago, la fila se atenúa y pasa al final.
 - **Colores:** rojo significa vencido sin pagar, amarillo que vence en 3 días o menos y verde que está pagado.
+- **Quincenas:** el ingreso se anota por separado para la 1ª quincena (días 1–15) y la 2ª (16–fin de mes). Cada gasto cuenta en la quincena de su fecha de vencimiento. En la pestaña Gastos y en el Dashboard ves el ingreso, los gastos y el saldo de cada quincena, y puedes filtrar la lista por quincena.
 - **Meses:** cambias de mes con las flechas. Si tocas el nombre del mes, vuelves al actual.
 - **Iniciar nuevo mes:** copia como pendientes los gastos **fijos** del mes anterior. No duplica los que ya existan. Si el mes nuevo no tiene ingreso, también copia el del mes anterior.
 - **Dashboard:** si tocas una categoría en la dona o en la leyenda, la lista de gastos se filtra por esa categoría.

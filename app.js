@@ -5,7 +5,7 @@ import { DB } from './db.js';
 import * as U from './util.js';
 import { dibujarDona, dibujarBarras, chartsDisponibles, reiniciarGraficos } from './charts.js';
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 
 const CATEGORIAS_DEFECTO = [
   { id: 'vivienda', nombre: 'Vivienda', color: '#5856D6' },
@@ -25,10 +25,11 @@ const estado = {
   mes: U.mesActual(),
   tab: 'gastos',
   filtroEstado: 'todos',
+  filtroQuincena: 0, // 0 = mes completo, 1 = días 1–15, 2 = días 16–fin
   filtroCategoria: null,
   categorias: [],
   todos: [],        // todos los gastos (para el gráfico de 6 meses)
-  meses: new Map(), // id → { id, ingreso }
+  meses: new Map(), // id → { id, ingreso, ingreso1, ingreso2 }
   editando: null,   // gasto que se edita en el formulario
   tipoForm: 'variable',
   respaldo: null,   // File preparado para compartir
@@ -39,7 +40,22 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
 // ---------- Datos derivados ----------
 const gastosDelMes = () => estado.todos.filter((g) => g.mes === estado.mes);
-const ingresoDelMes = (mes = estado.mes) => estado.meses.get(mes)?.ingreso || 0;
+/** Ingresos [1ª quincena, 2ª quincena]. Los meses guardados antes de las quincenas quedan en la 1ª. */
+function ingresosQ(mes = estado.mes) {
+  const m = estado.meses.get(mes);
+  if (!m) return [0, 0];
+  if (m.ingreso1 != null || m.ingreso2 != null) return [m.ingreso1 || 0, m.ingreso2 || 0];
+  return [m.ingreso || 0, 0];
+}
+const ingresoDelMes = (mes = estado.mes) => ingresosQ(mes)[0] + ingresosQ(mes)[1];
+/** Quincena de un gasto según su fecha de vencimiento (1: días 1–15, 2: 16–fin). */
+function quincenaDe(g) {
+  const f = g.fechaVencimiento;
+  if (!f) return 1;
+  const mesVenc = f.slice(0, 7);
+  if (mesVenc !== g.mes) return mesVenc < g.mes ? 1 : 2;
+  return Number(f.slice(8, 10)) <= 15 ? 1 : 2;
+}
 const catPorId = (id) => estado.categorias.find((c) => c.id === id) || SIN_CATEGORIA;
 const suma = (lista) => lista.reduce((t, g) => t + (Number(g.monto) || 0), 0);
 
@@ -89,7 +105,7 @@ async function crearEjemplos() {
     ej('Netflix y Spotify', 65000, 'entretenimiento', 'fijo', f(hoy + 8)),
   ];
   await DB.putMany('gastos', gastos);
-  await DB.put('meses', { id: mes, ingreso: 5200000, ejemplo: true });
+  await DB.put('meses', { id: mes, ingreso1: 2600000, ingreso2: 2600000, ingreso: 5200000, ejemplo: true });
 }
 
 async function cargar() {
@@ -116,9 +132,12 @@ function renderMes() {
   const anterior = U.nombreMes(U.sumarMeses(estado.mes, -1)).toLowerCase();
   $('#btnNuevoMes').innerHTML = `Iniciar nuevo mes<small>Copia los gastos fijos de ${U.escapar(anterior)}</small>`;
 
-  const ingreso = ingresoDelMes();
-  const input = $('#ingreso');
-  if (document.activeElement !== input) input.value = ingreso ? U.formatoCOP(ingreso) : '';
+  const [q1, q2] = ingresosQ();
+  [[$('#ingreso1'), q1], [$('#ingreso2'), q2]].forEach(([input, valor]) => {
+    if (document.activeElement !== input) input.value = valor ? U.formatoCOP(valor) : '';
+  });
+  $('#ingresoTotal').textContent = U.formatoCOP(q1 + q2);
+  $('#q2Dias').textContent = `días 16–${U.diasDelMes(estado.mes)}`;
 
   $('#bannerEjemplo').hidden = !estado.todos.some((g) => g.ejemplo);
 }
@@ -149,8 +168,16 @@ function renderGastos() {
     ? `Gastos <b>${U.formatoCOP(total)}</b> · Pendiente <b>${U.formatoCOP(total - pagado)}</b>`
     : 'Sin gastos este mes';
 
+  // Resumen por quincena
+  ingresosQ().forEach((ingQ, i) => {
+    const gastosQ = suma(delMes.filter((g) => quincenaDe(g) === i + 1));
+    const saldoQ = ingQ - gastosQ;
+    $(`#q${i + 1}Detalle`).innerHTML = `Gastos <b>${U.formatoCOP(gastosQ)}</b><br>Saldo <b class="${saldoQ < 0 ? 'rojo' : ''}">${U.formatoCOP(saldoQ)}</b>`;
+  });
+
   // Filtros
   $$('#filtroEstado button').forEach((b) => b.classList.toggle('activo', b.dataset.estado === estado.filtroEstado));
+  $$('#filtroQuincena button').forEach((b) => b.classList.toggle('activo', Number(b.dataset.q) === estado.filtroQuincena));
   const chips = [`<button class="chip ${estado.filtroCategoria ? '' : 'activo'}" data-cat="">Todas</button>`]
     .concat(estado.categorias.map((c) => `<button class="chip ${estado.filtroCategoria === c.id ? 'activo' : ''}" data-cat="${U.escapar(c.id)}"><span class="punto" style="background:${U.escapar(c.color)}"></span>${U.escapar(c.nombre)}</button>`));
   $('#filtroCategoria').innerHTML = chips.join('');
@@ -158,6 +185,7 @@ function renderGastos() {
   const lista = delMes
     .filter((g) => estado.filtroEstado === 'todos' || (estado.filtroEstado === 'pagados' ? g.pagado : !g.pagado))
     .filter((g) => !estado.filtroCategoria || g.categoria === estado.filtroCategoria)
+    .filter((g) => !estado.filtroQuincena || quincenaDe(g) === estado.filtroQuincena)
     .sort(ordenar);
 
   $('#listaGastos').innerHTML = lista.map(filaHTML).join('');
@@ -210,6 +238,25 @@ function renderDashboard() {
   $('#tSaldo').classList.toggle('rojo', saldo < 0);
   $('#tSaldo').classList.toggle('verde', saldo >= 0);
   $('#tSaldoSub').textContent = `Ingreso − total de gastos. Hoy te quedan ${U.formatoCOP(ingreso - pagado)} (ingreso − pagado).`;
+
+  // Por quincena
+  const dias = U.diasDelMes(estado.mes);
+  $('#qDash').innerHTML = ingresosQ().map((ingQ, i) => {
+    const gq = delMes.filter((g) => quincenaDe(g) === i + 1);
+    const totalQ = suma(gq);
+    const pagadoQ = suma(gq.filter((g) => g.pagado));
+    const saldoQ = ingQ - totalQ;
+    const pctQ = totalQ ? Math.round((pagadoQ / totalQ) * 100) : 0;
+    return `<div class="q-col">
+      <h3>${i + 1}ª quincena <small>${i ? `16–${dias}` : '1–15'}</small></h3>
+      <div class="q-fila"><span>Ingreso</span><span class="verde">${U.formatoCOP(ingQ)}</span></div>
+      <div class="q-fila"><span>Gastos</span><span>${U.formatoCOP(totalQ)}</span></div>
+      <div class="q-fila"><span>Pagado</span><span>${U.formatoCOP(pagadoQ)}</span></div>
+      <div class="q-fila"><span>Pendiente</span><span class="naranja">${U.formatoCOP(totalQ - pagadoQ)}</span></div>
+      <div class="q-fila saldo"><span>Saldo</span><span class="${saldoQ < 0 ? 'rojo' : 'verde'}">${U.formatoCOP(saldoQ)}</span></div>
+      <div class="q-barra" title="${pctQ}% pagado"><div style="width:${pctQ}%"></div></div>
+    </div>`;
+  }).join('');
 
   const pct = total ? Math.round((pagado / total) * 100) : 0;
   const nPagados = delMes.filter((g) => g.pagado).length;
@@ -283,9 +330,12 @@ async function cambiarMes(delta) {
 }
 
 async function guardarIngreso() {
-  const valor = U.parseMonto($('#ingreso').value);
-  if (valor === ingresoDelMes()) return;
-  await DB.put('meses', { id: estado.mes, ingreso: valor }); // al editarlo deja de ser "de ejemplo"
+  const ingreso1 = U.parseMonto($('#ingreso1').value);
+  const ingreso2 = U.parseMonto($('#ingreso2').value);
+  const [a1, a2] = ingresosQ();
+  if (ingreso1 === a1 && ingreso2 === a2) return;
+  // al editarlo deja de ser "de ejemplo"; "ingreso" se guarda como total para compatibilidad
+  await DB.put('meses', { id: estado.mes, ingreso1, ingreso2, ingreso: ingreso1 + ingreso2 });
   await cargar();
   toast('Ingreso guardado');
 }
@@ -346,7 +396,10 @@ async function iniciarNuevoMes() {
     fechaPago: null,
   }));
   await DB.putMany('gastos', copias);
-  if (copiarIngreso) await DB.put('meses', { id: estado.mes, ingreso: ingresoDelMes(anterior) });
+  if (copiarIngreso) {
+    const [i1, i2] = ingresosQ(anterior);
+    await DB.put('meses', { id: estado.mes, ingreso1: i1, ingreso2: i2, ingreso: i1 + i2 });
+  }
   estado.filtroEstado = 'todos';
   await cargar();
   toast(`${copias.length} gastos copiados`);
@@ -551,7 +604,15 @@ function validarRespaldo(datos) {
   if (!meses.every((m) => m && /^\d{4}-\d{2}$/.test(m.id))) throw new Error('Hay meses con datos incompletos.');
   return {
     categorias: categorias.length ? categorias.map((c, i) => ({ id: c.id, nombre: c.nombre, color: c.color || '#8E8E93', orden: Number.isFinite(c.orden) ? c.orden : i })) : CATEGORIAS_DEFECTO,
-    meses: meses.map((m) => ({ ...m, ingreso: U.parseMonto(m.ingreso) })),
+    meses: meses.map((m) => {
+      const r = { ...m, ingreso: U.parseMonto(m.ingreso) };
+      if (m.ingreso1 != null || m.ingreso2 != null) {
+        r.ingreso1 = U.parseMonto(m.ingreso1);
+        r.ingreso2 = U.parseMonto(m.ingreso2);
+        r.ingreso = r.ingreso1 + r.ingreso2;
+      }
+      return r;
+    }),
     gastos: gastos.map((g) => ({
       ...g,
       monto: U.parseMonto(g.monto),
@@ -743,10 +804,18 @@ function conectarEventos() {
   $('#mesSiguiente').addEventListener('click', () => cambiarMes(1));
   $('#mesNombre').addEventListener('click', () => cambiarMes(0));
 
-  const ingreso = $('#ingreso');
-  ingreso.addEventListener('input', () => U.formatearInputMonto(ingreso));
-  ingreso.addEventListener('change', guardarIngreso);
-  ingreso.addEventListener('keydown', (e) => { if (e.key === 'Enter') ingreso.blur(); });
+  ['#ingreso1', '#ingreso2'].forEach((sel) => {
+    const input = $(sel);
+    input.addEventListener('input', () => U.formatearInputMonto(input));
+    input.addEventListener('change', guardarIngreso);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+  });
+  $('#filtroQuincena').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-q]');
+    if (!b) return;
+    estado.filtroQuincena = Number(b.dataset.q);
+    renderGastos();
+  });
 
   $('#btnNuevoMes').addEventListener('click', iniciarNuevoMes);
 
